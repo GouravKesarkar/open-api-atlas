@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TM Forum Open API Guide | Gourav Kesarkar</title>
+<meta name="description" content="A practical guide to TM Forum Open APIs for BSS/OSS: purpose, parameters and examples.">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:#f7f9fc;--card:#fff;--ink:#13233f;--mute:#53627c;--line:#dbe2ee;--acc:#0b63ce;--soft:#e8f1fd}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1626;--card:#152036;--ink:#e6edf9;--mute:#9dadc8;--line:#283652;--acc:#6fb0ff;--soft:#1b2d4d}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "IBM Plex Sans",system-ui,sans-serif}
+header{padding:28px 24px;border-bottom:1px solid var(--line);background:var(--card)}h1{margin:0;font-size:28px}header p{margin:4px 0 16px;color:var(--mute)}
+a{color:var(--acc);text-decoration:none}
+.flow{display:flex;overflow-x:auto;gap:0}.flow a{flex:1;min-width:112px;border-top:4px solid var(--acc);padding:8px 8px 0 0;font-weight:500;font-size:13px}.flow small{display:block;color:var(--mute);font-weight:400}
+.wrap{display:grid;grid-template-columns:270px minmax(0,1fr);gap:24px;padding:24px;max-width:1280px;margin:auto}
+nav{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;align-self:start}
+input{width:100%;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:inherit}
+nav h3{font-size:13px;color:var(--mute);margin:18px 0 4px}nav a{display:block;padding:4px 8px;border-radius:5px;color:var(--ink)}nav a.on{background:var(--soft);color:var(--acc);font-weight:500}
+main{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:28px;min-width:0}h2{margin:0;font-size:24px}h4{margin:28px 0 8px;font-size:17px}
+.tag{display:inline-block;background:var(--soft);color:var(--acc);border-radius:4px;padding:1px 8px;margin:8px 8px 0 0;font-size:13px}
+code,pre{font-family:"IBM Plex Mono",monospace;font-size:13px}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+pre{background:#0d1830;color:#dce8ff;padding:14px;border-radius:8px;overflow-x:auto;margin:0}
+button{float:right;margin-bottom:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:5px;cursor:pointer}
+footer{padding:20px 24px;color:var(--mute);font-size:13px;text-align:center}
+@media(max-width:760px){.wrap{grid-template-columns:1fr;padding:12px}nav{position:static;max-height:260px}main{padding:18px}}
+</style>
+</head>
+<body>
+<header>
+<h1>TM Forum Open API Guide</h1>
+<p>BSS/OSS APIs explained with parameters and examples, by Gourav Kesarkar.</p>
+<div class="flow" aria-label="Typical lead-to-cash sequence">
+<a href="#TMF620">Catalog<small>TMF620</small></a><a href="#TMF679">Qualify<small>TMF679</small></a><a href="#TMF648">Quote<small>TMF648</small></a><a href="#TMF622">Order<small>TMF622</small></a><a href="#TMF637">Inventory<small>TMF637</small></a><a href="#TMF635">Usage<small>TMF635</small></a><a href="#TMF678">Bill<small>TMF678</small></a><a href="#TMF676">Pay<small>TMF676</small></a>
+</div>
+</header>
+<div class="wrap">
+<nav><input id="q" type="search" placeholder="Search name, number or use" aria-label="Search APIs"><div id="list"></div></nav>
+<main id="view"></main>
+</div>
+<footer>Independent guide, not affiliated with TM Forum. Examples are illustrative: check the official specification before implementing. Versions checked December 2026.</footer>
+<script>
+// [id, name, version, domain, basePath, resource, operations, use, attributes "name:type:required:meaning;", sample]
+// operations: L list, R retrieve, C create, U update, D delete
+const A=[
+["620","Product Catalog","5.0.0","Product","productCatalogManagement","productOffering","LRCUD","Defines what you sell: offerings, specifications and prices used by sales, ordering and billing.","name:string:yes:Offering name;lifecycleStatus:string:no:e.g. Active, Retired;isBundle:boolean:no:Bundle of offerings;productSpecification:object:no:Reference to the specification",{name:"5G Unlimited",lifecycleStatus:"Active",isBundle:false}],
+["679","Product Offering Qualification","5.0.0","Product","productOfferingQualification","checkProductOfferingQualification","LRCUD","Checks whether an offering can be sold to a customer or address before quoting or ordering.","checkProductOfferingQualificationItem:array:yes:Offerings to check;instantSyncQualification:boolean:no:Ask for an immediate answer",{instantSyncQualification:true,checkProductOfferingQualificationItem:[{id:"1",productOffering:{id:"PO-100","@type":"ProductOfferingRef"}}]}],
+["648","Quote","4.0.0","Product","quoteManagement","quote","LRCUD","Prepares a priced proposal that the customer can accept and turn into an order.","quoteItem:array:yes:Offerings and actions quoted;description:string:no:Quote summary;relatedParty:array:no:Customer and seller",{description:"Fibre quote",quoteItem:[{id:"1",action:"add",productOffering:{id:"PO-100"}}]}],
+["622","Product Ordering","5.0.0","Product","productOrderingManagement","productOrder","LRCUD","Captures orders to add, change or remove products and tracks them to completion.","productOrderItem:array:yes:Order lines, each with id and action;billingAccount:object:no:Account to charge;requestedCompletionDate:date-time:no:Wanted-by date",{productOrderItem:[{id:"1",action:"add",productOffering:{id:"PO-100","@type":"ProductOfferingRef"},"@type":"ProductOrderItem"}]}],
+["637","Product Inventory","5.0.0","Product","productInventory","product","LRCUD","Holds the products each customer actually has, the base for care, changes and billing.","name:string:no:Product name;status:string:no:e.g. active, suspended;productOffering:object:no:Offering it was bought from;billingAccount:object:no:Charged account",{name:"5G Unlimited",status:"active",productOffering:{id:"PO-100"}}],
+["629","Customer","5.0.0","Customer","customerManagement","customer","LRCUD","Manages the customer role held by a person or organisation.","name:string:yes:Customer name;engagedParty:object:yes:Underlying party;status:string:no:e.g. approved",{name:"Acme Ltd",engagedParty:{id:"ORG-7","@type":"PartyRef","@referredType":"Organization"}}],
+["632","Party","5.0.0","Customer","partyManagement","individual","LRCUD","Master record for individuals and organisations (use /organization for companies).","givenName:string:yes:First name;familyName:string:yes:Surname;contactMedium:array:no:Email, phone, address",{givenName:"Asha",familyName:"Rao"}],
+["666","Account","5.0.0","Customer","accountManagement","billingAccount","LRCUD","Manages billing, settlement and financial accounts.","name:string:yes:Account name;relatedParty:array:yes:Owner of the account;billStructure:object:no:Cycle and format",{name:"Acme GBP account",relatedParty:[{role:"owner",partyOrPartyRole:{id:"ORG-7","@type":"PartyRef"},"@type":"RelatedPartyOrPartyRole"}]}],
+["635","Usage","5.0.0","Revenue","usageManagement","usage","LRCUD","Records usage events (voice, data, terminal traffic) for rating and billing.","usageDate:date-time:yes:When it happened;usageType:string:no:e.g. data;usageCharacteristic:array:no:Measured values",{usageDate:"2026-12-01T10:00:00Z",usageType:"data",usageCharacteristic:[{name:"volumeMB",value:512,"@type":"IntegerCharacteristic"}]}],
+["678","Customer Bill","5.0.0","Revenue","customerBillManagement","customerBill","LRU","Gives access to bills and their charges. Bills come from the billing engine, so clients read them.","billingAccount.id:string:no:Filter by account;billDate:date-time:no:Filter by bill date;state:string:no:e.g. sent, settled",null],
+["654","Prepay Balance","4.0.0","Revenue","prepayBalanceManagement","topupBalance","LRC","Tops up and manages prepaid balances (money, data, minutes).","amount:object:yes:Value and units;bucket:object:no:Balance to credit",{amount:{amount:10,units:"GBP"},bucket:{id:"BKT-1"}}],
+["676","Payment","4.0.0","Revenue","paymentManagement","payment","LRC","Records payments made against bills or accounts.","totalAmount:object:yes:Currency and value;account:object:yes:Account credited;paymentMethod:object:yes:How it was paid",{totalAmount:{unit:"GBP",value:45.5},account:{id:"BA-9"},paymentMethod:{id:"PM-2"}}],
+["633","Service Catalog","4.0.0","Service","serviceCatalogManagement","serviceSpecification","LRCUD","Defines the technical services that realise products.","name:string:yes:Specification name;lifecycleStatus:string:no:Lifecycle state",{name:"Broadband access",lifecycleStatus:"Active"}],
+["641","Service Ordering","4.2.0","Service","serviceOrdering","serviceOrder","LRCUD","Asks the OSS to activate, change or cease services.","serviceOrderItem:array:yes:Services and actions;priority:string:no:Order priority",{serviceOrderItem:[{id:"1",action:"add",service:{serviceSpecification:{id:"SS-1"}}}]}],
+["638","Service Inventory","5.0.0","Service","serviceInventory","service","LRCUD","Tracks running service instances and their state.","name:string:no:Service name;state:string:no:e.g. active;serviceSpecification:object:no:Its specification",{name:"BB-ACME-01",state:"active"}],
+["639","Resource Inventory","5.0.0","Resource","resourceInventoryManagement","resource","LRCUD","Tracks physical and logical resources such as SIMs, numbers, IPs and devices.","name:string:yes:Resource name;category:string:no:e.g. SIM, terminal;resourceStatus:string:no:e.g. available",{name:"SIM-8991",category:"SIM",resourceStatus:"available"}],
+["621","Trouble Ticket","5.0.0","Assurance","troubleTicket","troubleTicket","LRCUD","Raises and tracks customer or internal faults.","description:string:yes:What is wrong;severity:string:yes:Impact level;ticketType:string:yes:Category",{description:"No connectivity",severity:"Major",ticketType:"incident"}],
+["642","Alarm","5.0.0","Assurance","alarmManagement","alarm","LRCUD","Shares network alarms between monitoring and assurance systems.","alarmType:string:yes:Kind of alarm;perceivedSeverity:string:yes:e.g. critical;probableCause:string:yes:Cause;sourceSystemId:string:yes:Reporting system;alarmRaisedTime:date-time:yes:When raised;alarmedObject:object:yes:Affected object",{alarmType:"communicationsAlarm",perceivedSeverity:"critical",probableCause:"lossOfSignal",sourceSystemId:"NMS-1",alarmRaisedTime:"2026-12-01T10:00:00Z",alarmedObject:{id:"GW-3"}}]
+];
+const $=id=>document.getElementById(id), esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;");
+const table=(h,rows)=>`<div class="scroll"><table><tr>${h.map(x=>`<th>${x}</th>`).join("")}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</table></div>`;
+const block=t=>`<button onclick="navigator.clipboard.writeText(this.nextElementSibling.textContent);this.textContent='Copied'">Copy</button><pre>${esc(t)}</pre>`;
+function show(){
+ const a=A.find(x=>"#TMF"+x[0]===location.hash)||A[0];
+ const [id,name,ver,dom,base,res,ops,use,attrs,body]=a;
+ const path=`/tmf-api/${base}/v${ver[0]}/${res}`, host="https://api.example.com";
+ const O={L:["GET",path,"List and filter"],R:["GET",path+"/{id}","Retrieve one"],C:["POST",path,"Create"],U:["PATCH",path+"/{id}","Partial update"],D:["DELETE",path+"/{id}","Delete"]};
+ const type=res[0].toUpperCase()+res.slice(1);
+ let req, out;
+ if(body){
+  const b={...body,"@type":type};
+  req=`curl -X POST "${host}${path}" \\\n  -H "Authorization: Bearer $TOKEN" \\\n  -H "Content-Type: application/json" \\\n  -d '${JSON.stringify(b,null,2)}'`;
+  out=`HTTP/1.1 201 Created\n\n`+JSON.stringify({id:"1001",href:host+path+"/1001",...b},null,2);
+ }else{
+  req=`curl "${host}${path}?billingAccount.id=BA-9&limit=10" \\\n  -H "Authorization: Bearer $TOKEN"`;
+  out=`HTTP/1.1 200 OK\n\n`+JSON.stringify([{id:"CB-1001",billDate:"2026-12-01T00:00:00Z",state:"sent",amountDue:{unit:"GBP",value:45.5},"@type":type}],null,2);
+ }
+ $("view").innerHTML=`<h2>TMF${id} ${name} API</h2><span class="tag">Version ${ver}</span><span class="tag">${dom} domain</span><p>${use}</p>
+ <h4>Operations on ${res}</h4>${table(["Method","Path","Purpose"],[...ops].map(o=>[O[o][0],`<code>${O[o][1]}</code>`,O[o][2]]))}
+ <h4>${body?"Key body attributes":"Key filter attributes"}</h4>${table(["Name","Type","Needed to create","Meaning"],attrs.split(";").map(r=>{const c=r.split(":");return [`<code>${c[0]}</code>`,c[1],body?c[2]:"n/a",c.slice(3).join(":")]}))}
+ <h4>Common query parameters</h4>${table(["Parameter","Use"],[["<code>fields</code>","Return only the named attributes"],["<code>offset</code>","Index of the first result"],["<code>limit</code>","Maximum results to return"],["<code>{attribute}=value</code>","Filter the list by attribute"]])}
+ <h4>Example request</h4>${block(req)}<h4>Example response</h4>${block(out)}
+ <p><a href="https://www.tmforum.org/open-digital-architecture/open-apis/" target="_blank" rel="noopener">Official TM Forum Open APIs</a></p>`;
+ list();
+}
+function list(){
+ const q=$("q").value.toLowerCase(), hit=A.filter(a=>("tmf"+a[0]+" "+a[1]+" "+a[7]).toLowerCase().includes(q));
+ $("list").innerHTML=[...new Set(hit.map(a=>a[3]))].map(d=>`<h3>${d}</h3>`+hit.filter(a=>a[3]===d).map(a=>`<a href="#TMF${a[0]}" class="${location.hash==="#TMF"+a[0]?"on":""}">${a[0]} ${a[1]}</a>`).join("")).join("")||"<p>No match. Try a number such as 622.</p>";
+}
+$("q").oninput=list; onhashchange=show; show();
+</script>
+</body>
+</html>
